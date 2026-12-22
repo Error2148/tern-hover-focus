@@ -60,11 +60,13 @@ tern plugin remove tern-hover-focus
 
 **鼠标一直停在 Tern 上，会不会反复抢走键盘？**
 
-不会。每次移入只触发一次。比如按 `Alt+Tab` 切走，哪怕鼠标还在 Tern 里移动，也不会把你切回来。按住鼠标键拖动经过 Tern 时也会跳过这次移入。
+不会。Tern 拿到焦点后，用 `Alt+Tab` 切走，只要鼠标不动，就不会切回来。关掉打断你的弹窗后，在 Tern 里动一下鼠标就能再次请求激活，不用先移出窗口。按住鼠标键拖动时不切换。
 
 **移进来了，为什么偶尔还得点一下？**
 
-先把鼠标移出窗口，再移回来。插件启动时，如果鼠标已经在 Tern 里面，不会主动切换窗口。Windows 也可能[拒绝后台程序激活窗口](https://learn.microsoft.com/zh-cn/windows/win32/api/winuser/nf-winuser-setforegroundwindow)，这时直接点一下即可。插件不会拦截或补发已经打出去的字。
+刚点完主屏就移回 Tern 时，Windows 可能[拒绝后台程序激活窗口](https://learn.microsoft.com/zh-cn/windows/win32/api/winuser/nf-winuser-setforegroundwindow)。插件会立即请求激活，只有被拒后才会在接下来的 1.5 秒内短暂重试。移出 Tern、按下鼠标键或切换前台窗口，都会取消这次重试。
+
+如果系统仍不允许切换，先关掉打开的菜单，在 Tern 正文里动一下鼠标，或者直接点一下。插件不会拦截或补发已经打出去的字。
 
 如果一直没有反应，检查「设置 → 插件」里的状态，点一次「重新加载」，留意是否有编译或启动错误。仍有问题可以[提交 Issue](https://github.com/Error2148/tern-hover-focus/issues)，附上 Windows 和 Tern 版本、从哪个应用切过来，以及计算器测试中数字出现的位置。
 

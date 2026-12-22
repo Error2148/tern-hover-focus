@@ -12,6 +12,8 @@ internal static class HoverFocus
         public int X, Y;
     }
 
+    private const int RetryIntervalMs = 75;
+    private const int RetryWindowMs = 1500;
     private const uint GA_ROOT = 2;
     private const uint GW_OWNER = 4;
     private const int VK_LBUTTON = 1, VK_RBUTTON = 2, VK_MBUTTON = 4, VK_XBUTTON1 = 5, VK_XBUTTON2 = 6;
@@ -40,36 +42,60 @@ internal static class HoverFocus
                GetAsyncKeyState(VK_XBUTTON2) < 0;
     }
 
+    private static bool IsTernWindow(IntPtr window, int ternPid)
+    {
+        int pid;
+        GetWindowThreadProcessId(window, out pid);
+        return pid == ternPid && GetWindow(window, GW_OWNER) == IntPtr.Zero;
+    }
+
     private static void Watch(int ternPid)
     {
         Point previous = new Point();
-        IntPtr previousWindow = IntPtr.Zero;
         bool initialized = false;
+        IntPtr pending = IntPtr.Zero, retryForeground = IntPtr.Zero;
+        int firstAttempt = 0, lastAttempt = 0;
         for (;; Thread.Sleep(15))
         {
             Point point;
             if (!GetPhysicalCursorPos(out point))
             {
                 initialized = false;
+                pending = IntPtr.Zero;
                 continue;
             }
-            if (initialized && point.X == previous.X && point.Y == previous.Y) continue;
 
-            // Use physical coordinates for both calls, including across mixed-DPI displays.
-            IntPtr window = GetAncestor(WindowFromPhysicalPoint(point), GA_ROOT);
-            bool entered = initialized && window != previousWindow;
-            // Consume the transition even on a drag or a denied activation. Never
-            // fight Alt+Tab while the pointer remains over the same window.
+            bool moved = initialized && (point.X != previous.X || point.Y != previous.Y);
             previous = point;
-            previousWindow = window;
             initialized = true;
-            if (!entered || window == IntPtr.Zero) continue;
+            if (!moved && pending == IntPtr.Zero) continue;
 
-            int pid;
-            GetWindowThreadProcessId(window, out pid);
-            if (pid != ternPid || GetWindow(window, GW_OWNER) != IntPtr.Zero) continue;
-            if (window != GetForegroundWindow() && !MouseButtonDown())
-                SetForegroundWindow(window);
+            // Recheck the actual hit even when still: another window can cover Tern.
+            IntPtr window = GetAncestor(WindowFromPhysicalPoint(point), GA_ROOT);
+            IntPtr foreground = GetForegroundWindow();
+            int now = Environment.TickCount;
+            if (window != pending || foreground != retryForeground ||
+                unchecked(now - firstAttempt) >= RetryWindowMs)
+                pending = IntPtr.Zero;
+
+            // Only a denied request can retry without new mouse movement.
+            if (!moved && pending == IntPtr.Zero) continue;
+            if (window == IntPtr.Zero || window == foreground ||
+                !IsTernWindow(window, ternPid) || MouseButtonDown())
+            {
+                pending = IntPtr.Zero;
+                continue;
+            }
+
+            if (pending == IntPtr.Zero)
+            {
+                firstAttempt = now;
+                retryForeground = foreground;
+            }
+            else if (unchecked(now - lastAttempt) < RetryIntervalMs) continue;
+
+            lastAttempt = now;
+            pending = SetForegroundWindow(window) ? IntPtr.Zero : window;
         }
     }
 

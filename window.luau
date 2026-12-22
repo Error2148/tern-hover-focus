@@ -14,6 +14,8 @@ end
 
 local function start()
 	child = tern.process.spawn({ helper }, {
+		-- Windows locks a running process's working directory during upgrades.
+		cwd = tern.plugin.data,
 		exit = function(result, cx)
 			child = nil
 			if result.status ~= 0 then
