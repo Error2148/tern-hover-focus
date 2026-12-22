@@ -16,6 +16,7 @@ internal static class HoverFocus
     private const int RetryWindowMs = 1500;
     private const uint GA_ROOT = 2;
     private const uint GW_OWNER = 4;
+    private const uint LSFW_LOCK = 1, LSFW_UNLOCK = 2;
     private const int VK_LBUTTON = 1, VK_RBUTTON = 2, VK_MBUTTON = 4, VK_XBUTTON1 = 5, VK_XBUTTON2 = 6;
 
     [DllImport("user32.dll")]
@@ -33,6 +34,8 @@ internal static class HoverFocus
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]
+    private static extern bool LockSetForegroundWindow(uint action);
+    [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr window);
 
     private static bool MouseButtonDown()
@@ -47,6 +50,15 @@ internal static class HoverFocus
         int pid;
         GetWindowThreadProcessId(window, out pid);
         return pid == ternPid && GetWindow(window, GW_OWNER) == IntPtr.Zero;
+    }
+
+    private static bool TryActivate(IntPtr window)
+    {
+        // A rejected activation can leave the taskbar red even after FLASHW_STOP.
+        // Probe the foreground lock and release only our own, before activating.
+        if (!LockSetForegroundWindow(LSFW_LOCK)) return false;
+        if (!LockSetForegroundWindow(LSFW_UNLOCK)) return false;
+        return SetForegroundWindow(window);
     }
 
     private static void Watch(int ternPid)
@@ -95,7 +107,7 @@ internal static class HoverFocus
             else if (unchecked(now - lastAttempt) < RetryIntervalMs) continue;
 
             lastAttempt = now;
-            pending = SetForegroundWindow(window) ? IntPtr.Zero : window;
+            pending = TryActivate(window) ? IntPtr.Zero : window;
         }
     }
 

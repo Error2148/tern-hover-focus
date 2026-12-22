@@ -64,7 +64,7 @@ tern plugin remove tern-hover-focus
 
 **移进来了，为什么偶尔还得点一下？**
 
-刚点完主屏就移回 Tern 时，Windows 可能[拒绝后台程序激活窗口](https://learn.microsoft.com/zh-cn/windows/win32/api/winuser/nf-winuser-setforegroundwindow)。插件会立即请求激活，只有被拒后才会在接下来的 1.5 秒内短暂重试。移出 Tern、按下鼠标键或切换前台窗口，都会取消这次重试。
+刚点完主屏就移回 Tern 时，Windows 可能[拒绝后台程序激活窗口](https://learn.microsoft.com/zh-cn/windows/win32/api/winuser/nf-winuser-setforegroundwindow)，转而让任务栏图标闪烁。插件会先检查能否切换，允许时立即激活；暂时不允许时，在接下来的 1.5 秒内重试，避免反复触发任务栏提醒。移出 Tern、按下鼠标键或切换前台窗口，都会取消这次重试。
 
 如果系统仍不允许切换，先关掉打开的菜单，在 Tern 正文里动一下鼠标，或者直接点一下。插件不会拦截或补发已经打出去的字。
 

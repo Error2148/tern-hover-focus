@@ -1,6 +1,6 @@
 schema = 1
 id = "tern-hover-focus"
 name = "Hover Focus"
-version = "0.1.1"
+version = "0.1.2"
 description = "鼠标移入时激活 Tern，移出不切换其他应用。仅适用于 Windows。"
 window = "window.luau"
